@@ -1,0 +1,174 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Courier New', Courier, monospace;
+}
+
+body {
+    background-color: #0a0e17;
+    color: #e0f2fe;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+.game-container {
+    display: flex;
+    width: 95vw;
+    max-width: 1400px;
+    height: 85vh;
+    border: 2px solid #1e3a8a;
+    box-shadow: 0 0 20px rgba(30, 58, 138, 0.5);
+    background-color: #050b14;
+}
+
+/* Map Section */
+.map-container {
+    position: relative;
+    flex: 2;
+    overflow: hidden;
+    border-right: 2px solid #1e3a8a;
+}
+
+.map-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.8;
+}
+
+/* SVG Edges */
+.edge-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none; /* Let clicks pass through to nodes */
+}
+
+.network-edge {
+    stroke: #0ea5e9;
+    stroke-width: 3;
+    stroke-dasharray: 5, 5;
+    transition: stroke 0.5s ease;
+}
+
+.network-edge.under-attack {
+    stroke: #ef4444;
+    stroke-width: 5;
+    animation: pulse-edge 1s infinite alternate;
+}
+
+.network-edge.secured {
+    stroke: #10b981;
+    stroke-dasharray: 0;
+    stroke-width: 4;
+}
+
+@keyframes pulse-edge {
+    from { filter: drop-shadow(0 0 5px #ef4444); opacity: 0.6; }
+    to { filter: drop-shadow(0 0 15px #ef4444); opacity: 1; }
+}
+
+/* Nodes */
+.node {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    background-color: #38bdf8;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 10px #38bdf8;
+    cursor: pointer;
+    z-index: 10;
+}
+
+.node.hq-citadel {
+    left: 49%;
+    top: 46%;
+    width: 25px;
+    height: 25px;
+    background-color: #eab308; /* Make HQ distinct */
+    box-shadow: 0 0 15px #eab308;
+}
+
+.node.aurora {
+    left: 17%;
+    top: 76%;
+}
+
+/* UI Panel Section */
+.ui-panel {
+    flex: 1;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    background: linear-gradient(to bottom, #0f172a, #020617);
+}
+
+.header h2 {
+    color: #38bdf8;
+    border-bottom: 1px solid #1e3a8a;
+    padding-bottom: 10px;
+}
+
+#integrity-score {
+    color: #10b981;
+}
+
+.mission-brief {
+    background-color: rgba(30, 58, 138, 0.2);
+    padding: 15px;
+    border-left: 4px solid #ef4444;
+}
+
+.mission-brief h3 {
+    color: #ef4444;
+    margin-bottom: 10px;
+}
+
+.choice-btn {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 10px;
+    background-color: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.choice-btn:hover {
+    background-color: #334155;
+    border-color: #38bdf8;
+}
+
+.choice-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.feedback-box {
+    margin-top: 20px;
+    padding: 15px;
+    display: none;
+    font-weight: bold;
+}
+
+.feedback-box.success {
+    display: block;
+    background-color: rgba(16, 185, 129, 0.2);
+    border: 1px solid #10b981;
+    color: #10b981;
+}
+
+.feedback-box.error {
+    display: block;
+    background-color: rgba(239, 68, 68, 0.2);
+    border: 1px solid #ef4444;
+    color: #fca5a5;
+}

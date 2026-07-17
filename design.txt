@@ -1,0 +1,451 @@
+3. Scoring system
+Two resources, both lethal
+Resource	Start	Lose at	Win needs
+Reliability	100	≤ 0	≥ 75 at the end
+Timeline clock	10:00	0:00	> 0:00 at the end
+Reliability is KGRN's operational integrity. The clock is how long the Clockbreakers' archive stays intact before the timeline is locked.
+
+Point table
+Event	Reliability	Clock
+Correct on first attempt	+3 (cap 100)	+15s
+Correct on a later attempt	+0	+0
+Wrong action option	−12	−40s
+"Ignore" option	−18	−60s
+Ledger drain (passive)	—	ticks down in real time
+Why "Ignore" hurts more
+Doing nothing is not neutral under Harvest-Now-Decrypt-Later. A wrong action at least changes the crypto; ignoring means the link keeps recording into 2065 for the rest of the game. The tape never clears. The extra −6 / −20s encodes that.
+
+The math the player is playing against
+Wrong answers	Reliability	Result
+0	100 (+24 bonus, capped)	Perfect run
+1	88	Comfortable win
+2	76	Scrapes in
+3	64	Fail
+1 ignore + 1 wrong	70	Fail
+So: two mistakes is the budget across eight levels. One "Ignore" plus one wrong answer already fails you. The clock is the second pressure — 8 levels × ~40s of reading is ~5:20 of the 10:00 gone before you decide anything.
+
+Ledger meter (feedback, not a resource)
+Displayed live at the top: Harvest ledger — 68% read. It rises continuously while any station is red, at a rate weighted by that link's secrecy horizon × exposure. It doesn't kill you directly — it sets the ending text and it is the visible proof that stalling costs you.
+
+Endings
+Condition	Ending
+All 8 green, reliability ≥ 75, clock > 0	The room dissolves. "2065. Nothing happened here. That was the point."
+All 8 green, reliability < 75	You escaped. The tape did not. Partial credit, honest outcome.
+Reliability ≤ 0	Quantum apocalypse. The vault stands.
+Clock = 0	The clock ran out. They didn't need to stop you, only slow you.
+On a loss, no debriefs are shown at all — including for levels you got right. You lose the learning. That's the incentive to replay.
+
+4. The six KGRN locations
+Straight from the Gold Flag map.
+
+#	Site	Role	Secrecy horizon	Exposure
+1	Keystone Citadel HQ — Northbridge, NY	Data centre, CUCM, WebEx, ISE, ASA/FirePOWER, root CA	40y	Hub of everything
+2	Aurora Research Center	Quantum physics research	40y	MPLS + Internet backup
+3	Meridian Quantum Lab	QKD/QRNG prototyping, campus 802.1X	40y	MPLS, dense campus
+4	Helix Island Genetics Center	Genomic archive, cloud-heavy	40y	Undersea fibre, cloud
+5	Horizon Defense Monitoring Center	Mission telemetry, live ops	40y	MPLS, mission-critical
+6	Stormline Mobile Command	Roaming field command	30y	Satellite / LTE, 2015 hardware
+Plus: AWS + Azure research compute, and remote users (scientists, executives, field teams) on Cisco AnyConnect.
+
+5. Chronology — how the attack unfolds
+The Clockbreakers don't attack everything at once. Each year they establish a new capture point or a legacy weakness matures. The player must go to that year, that link.
+
+Year	Level	Locations affected	Link type	Vector
+2026	1	HQ ↔ Aurora	Site-to-site IPSec over MPLS	External — passive fibre tap
+2027	2	Remote users ↔ HQ	Client–server (AnyConnect TLS/IKEv2)	External — hostile ISP/hotel tap
+2028	3	HQ (ISE) ↔ Meridian	Campus 802.1X / EAP-TLS + PKI	Retroactive — 2026 CA session replayed
+2029	4	Helix Island ↔ AWS/Azure	Site-to-cloud IPSec over Internet	External — Internet backbone tap
+2030	5	Stormline ↔ Horizon Defense	Satellite/LTE IPSec overlay	External + hardware dead-end
+2031	6	HQ data centre (internal)	Nexus east-west + mgmt plane	Internal — legacy algorithms
+2032	7	All six sites	Every negotiated tunnel	External — downgrade attack
+2035	8	HQ ↔ Meridian	QKD link + QKMS	Future-readiness
+Every site is hit at least once. Levels 3, 5, 6 and 7 hit two or more.
+
+LEVELS
+Level 1 — 2026 · "The tap that isn't an attack"
+Station in vault: Tape wall, slot Q1-AURORA Locations affected: Keystone Citadel HQ ↔ Aurora Research Center Ledger weight: 2.2/sec (highest in the game)
+
+The link
+Aurora reaches HQ over a site-to-site IPSec VPN — an enterprise WAN tunnel, not client–server. MPLS circuit primary, Internet IPSec backup. IKEv2 with ECDH P-384 key exchange, RSA-4096 certificate peer authentication, ESP/AES-256-GCM payload. Perfect Forward Secrecy is on: every session derives a fresh ephemeral key.
+
+Traffic: quantum coherence datasets. Secrecy horizon 40 years.
+
+What happened, and when
+Nothing "happened." That's the point.
+
+In March 2026 the Clockbreakers spliced a passive optical tap into the MPLS provider's fibre hand-off — not KGRN's fibre, the carrier's. No alarm fires. No packet is modified. No intrusion is detectable by ASA FirePOWER, because there is no intrusion. They are simply copying ciphertext to disk and shipping it to 2065.
+
+Aurora's security team reviews the logs. Everything is green.
+
+Briefing (in-game)
+Aurora's tunnel is textbook. IKEv2, P-384, PFS enabled, AES-256, certificates valid, FirePOWER clean, zero anomalies in ninety days of logs.
+
+In 2065, a speaker is reading Aurora's coherence data aloud.
+
+Question
+The Aurora tunnel has Perfect Forward Secrecy. Every session key is ephemeral and discarded. What do you do?
+
+Option
+A	Nothing — PFS means each session key is destroyed after use, so recorded traffic is unrecoverable
+B	Rotate the IPSec rekey interval from 8 hours to 15 minutes to shrink the exposure window
+C	Enable hybrid IKEv2 key exchange: ECDH P-384 + ML-KEM-1024 (RFC 9370)
+D	(Ignore) Aurora is behind MPLS, a private carrier circuit — deprioritise it
+Correct: C
+
+Debrief — unlocked on correct answer
+Why C is correct. RFC 9370 lets IKEv2 carry multiple key exchanges in one negotiation. The session key is derived from both ECDH P-384 and ML-KEM-1024. An attacker must break both to recover it. Shor's algorithm demolishes ECDH; it has no purchase on the lattice problem underneath ML-KEM. The recorded 2026 handshake stays a recorded 2026 handshake forever. This is exactly the hybrid-first strategy from our Gold Flag Question 3 — and it's hybrid rather than PQC-only because the peer estate is 2015-era and must keep negotiating throughout the migration.
+
+Why A is wrong — and it is the trap of the whole game. Perfect Forward Secrecy protects you from key compromise: steal the long-term RSA private key later, and past sessions stay sealed because their ephemeral keys are gone. That is a real and valuable property. But HNDL is not key compromise. The Clockbreakers don't need your stored key — they recorded the ECDH exchange itself, and Shor's algorithm recovers the ephemeral private value directly from the public values in that recording. PFS protects the key at rest; it does nothing for the key exchange in flight. PFS and PQC solve different problems, and confusing them is how a network gets harvested while its dashboard stays green.
+
+Why B is wrong. Rekeying every 15 minutes means the Clockbreakers must break 32× as many exchanges per day. Against a classical adversary, meaningful. Against a Titan-Class engine breaking each one in seconds, it converts a one-hour job into a slightly longer one-hour job — while multiplying your ASA's CPU load and your renegotiation-failure rate. You spent uptime and bought nothing. Faster rotation of a broken algorithm is still a broken algorithm.
+
+Why D is wrong. MPLS is private in the sense of being a logically separated carrier service. It is not encrypted, not owned by you, and not physically inaccessible. The tap is at the provider hand-off — inside the carrier's facility, outside your blast radius, invisible to your monitoring. "It's on MPLS" is a statement about billing and routing, not about confidentiality. Every Gold Flag design decision assumed the MPLS path is untrusted, which is precisely why IPSec runs over it in the first place.
+
+Priority note. Aurora is first for a reason: 40-year secrecy horizon × trivially tappable public path = the highest exposure × secrecy product in KGRN. This is the Question 2 prioritisation rule, in one link.
+
+Room change
+Tape reel Q1-AURORA stops spinning. Transcript becomes hiss. static. nothing. Room hiss audibly drops.
+
+Level 2 — 2027 · "The field team in a hotel"
+Station: Tape wall, slot 2027-REMOTE Locations affected: Remote users (scientists, executives, TimeLock field teams) ↔ Keystone Citadel HQ Ledger weight: 1.8/sec
+
+The link
+This one is client–server, not site-to-site. Cisco AnyConnect on laptops and phones, terminating on the HQ ASA with FirePOWER. Two possible transports:
+
+IKEv2/IPSec — ECDH P-384 + RSA cert auth
+TLS 1.3 (DTLS) fallback — ECDHE + RSA certificate
+Users authenticate via Cisco ISE (802.1X/RADIUS for campus, certificate + MFA for remote). Traffic: mission intelligence, identity credentials, field coordination.
+
+The asymmetry that matters: a site-to-site tunnel has two endpoints you own. A remote-access tunnel has one endpoint you own and one sitting in a hotel in a hostile city.
+
+What happened, and when
+August 2027. The Clockbreakers stop tapping fibre and start operating hostile Wi-Fi: conference centre APs, hotel networks, and one compromised ISP transit provider serving the region where TimeLock field teams deploy. They capture full AnyConnect session establishment — the IKEv2 SA_INIT, the certificate exchange, everything.
+
+They cannot decrypt it in 2027. They don't want to.
+
+Briefing
+Field teams connect from wherever the mission is. Last quarter that included two hotels, an airport, and a research vessel on somebody else's satellite uplink.
+
+Every one of those sessions is on the tape.
+
+Question
+Remote-access VPN sessions are being harvested from untrusted networks worldwide. Which action closes the HNDL gap?
+
+Option
+A	Enforce certificate + MFA on every AnyConnect login and shorten idle timeout to 5 minutes
+B	Deploy Cisco Secure Client with hybrid PQC key exchange and enable hybrid IKEv2 on the HQ ASA head-end
+C	Force all remote users through a corporate jump host and block split tunnelling
+D	(Ignore) Remote sessions are short-lived and low-volume — the site-to-site tunnels carry the real data
+Correct: B
+
+Debrief
+Why B is correct. The client is half the cryptosystem. Upgrading only the ASA head-end achieves nothing — the negotiation lands on whatever both ends support, so a PQC-capable ASA talking to a legacy client negotiates classical and harvests exactly as before. Shipping Cisco Secure Client with hybrid support and enabling hybrid on the head-end means the exchange itself is ML-KEM-protected. And because it's hybrid, clients that haven't updated yet still connect on classical while you roll out — no outage during migration, which was the hard constraint in our Gold Flag Question 3. This is the one client–server level in the game, and the lesson is that client–server migration is a two-sided problem in a way site-to-site is not.
+
+Why A is wrong — and it's the most seductive option. MFA and certificates are authentication. They answer "is this really Dr. Chen?" They are genuinely important and you should absolutely have them. But HNDL doesn't impersonate Dr. Chen — it records Dr. Chen's real, correctly-authenticated, MFA-approved session and decrypts it in 2065. Perfect authentication over a quantum-broken key exchange produces perfectly-attributed plaintext. Authentication and confidentiality are orthogonal, and every point you spend hardening the login is a point you didn't spend on the thing being harvested. Shortening the idle timeout has the same flaw as Level 1's option B: more, shorter recordings, all equally readable.
+
+Why C is wrong. Jump hosts and split-tunnel bans control where traffic goes and what it can reach — lateral movement, data exfiltration, blast radius. Real controls, and TrustSec-adjacent to what our design does elsewhere. But the tunnel from the hotel to the jump host still crosses the hostile Wi-Fi, still negotiates ECDH, still lands on the tape. You've changed the destination of the plaintext without changing the crypto that protects it in transit. Network architecture cannot fix a cryptographic problem.
+
+Why D is wrong. Volume is the wrong metric; value density is the right one. Site-to-site tunnels carry large volumes of research data. Remote-access sessions carry mission intelligence, credentials, and field team coordination — low volume, extremely high value, and a 25-year secrecy horizon. A single harvested field-team session in 2065 can expose an operation, a name, and a location. "Low volume" is a reason to migrate it cheaply and fast, not a reason to skip it.
+
+Room change
+Vault door badge scanner flickers — foreshadows Level 3.
+
+Level 3 — 2028 · "The signature you cannot check"
+Station: Badge reader / ISE console Locations affected: Keystone Citadel HQ (ISE root CA) ↔ Meridian Quantum Lab Ledger weight: systemic — affects every other station
+
+The link
+Campus 802.1X. Meridian's Catalyst switches and wireless APs enforce port-based access control. Every scientist, every lab instrument, every badge authenticates via EAP-TLS — certificate-based — against Cisco ISE acting as RADIUS server.
+
+ISE is also the enterprise root CA. It issues every X.509 certificate in KGRN: VPN peer certs, 802.1X client certs, TLS server identities, firmware code-signing certs. Root key: RSA-4096.
+
+This is not a link. It is the trust model. Every other level depends on it.
+
+What happened, and when
+Here is where the game turns.
+
+The compromise is retroactive. In Q4 2026 — two years ago, in Level 1's timeframe, on a link you may not have sealed — the ISE root CA performed a batch of certificate signing operations. That traffic went onto the tape. In 2065 the Clockbreakers factored the RSA-4096 modulus out of the recorded signing sessions and recovered the root private key.
+
+They then minted certificates. Backdated to 2026. Cryptographically indistinguishable from real ones, because they are real ones — signed by the actual root key.
+
+In 2028, three forged identity certificates walk onto Meridian's 802.1X network. ISE authenticates all three. They are valid. The chain verifies. Every field matches.
+
+There is no clue. Nothing in 2028 can tell you which badge is real.
+
+Briefing
+Four badges. All read M. VOSS. All RSA-4096. All chain to your root. All valid.
+
+ISE accepts all four.
+
+Question
+Three of these four certificates were minted by an adversary holding your root key. All four validate. What do you do?
+
+Option
+A	Revoke and reissue all KGRN certificates from the existing RSA root, and cut lifetimes to 90 days
+B	Enable CRL/OCSP checking on ISE and alert on any certificate not in the issuance database
+C	Stand up an ML-DSA (Dilithium) root CA alongside the RSA root, cross-signed, and reissue
+D	(Ignore) Certificates are validating correctly — there is no evidence of a problem
+Correct: C
+
+Debrief
+Why C is correct. Once an adversary holds your root private key, the RSA hierarchy has no remaining authority. It cannot distinguish your certificates from theirs because there is no distinction — both were signed by the same key. The only escape is a signature algorithm they cannot forge. ML-DSA (FIPS 204) rests on lattice problems that Shor's algorithm does not solve. Cross-signing the new ML-DSA root against the old RSA root is what makes this a migration rather than a flag day: legacy devices that only understand RSA keep validating through the cross-signed path, while PQC-capable devices verify the Dilithium signature and reject anything without one. The forgeries carry no Dilithium signature — they never could — so they become visible the instant the new root is live. The puzzle was unsolvable until you migrated the PKI. That is the lesson, and it is the centrepiece of this game.
+
+Why A is wrong — and it is the single most tempting answer here. Revoke everything, reissue everything, shorten lifetimes to 90 days. Aggressive, expensive, disruptive, and it feels like decisive action. It is useless. You are reissuing from the compromised root. The Clockbreakers hold that key. Every new certificate you mint, they can mint too — including a fresh one to replace anything you revoked, ten seconds later. You have burned enormous operational disruption to hand the attacker an updated certificate store. Short lifetimes are genuinely valuable once your root is quantum-safe (they're in our Gold Flag Phase 2 for exactly that reason), but layered on a forged root they shorten nothing except your own patience. Rotating credentials issued by a compromised authority is theatre.
+
+Why B is wrong. CRL and OCSP answer "has this certificate been revoked?" — a question about your issuance records. Alerting on certificates absent from your database sounds clever, and against a naive forger it works. Against this adversary it does not: they hold the root key, so they can also craft certificates whose serials collide with legitimate issuance, or simply present certificates in contexts where OCSP soft-fails (and OCSP soft-fails constantly — network timeouts, responder outages, and every soft-fail is a free pass). More fundamentally: revocation infrastructure assumes the CA is trustworthy and only the leaf is in question. Here the CA itself is the compromise. You are asking a captured authority to vouch for itself.
+
+Why D is wrong. "Validating correctly" is the symptom, not the absence of a problem. Under a root compromise, correct validation is exactly what you would expect to see, because the forgeries are correctly signed. A trust system under total compromise looks identical to a healthy one — that is what makes PKI systemic risk rather than ordinary risk. Waiting for evidence means waiting for a signal your instrumentation is structurally incapable of producing. This is also the level where Ignore is at its most expensive: every other station in the vault depends on this root, so leaving it red keeps the whole timeline forgeable.
+
+Design note. In the playable build, options are visually identical before you fix the root — all four badges render RSA-4096 ✓ valid. The moment C lands, three turn red with ML-DSA ✗ broken. Players feel Shor's algorithm rather than reading about it.
+
+Room change
+Three badges on the vault desk turn red. Visible from across the room, before you click in.
+
+Level 4 — 2029 · "Somebody else's computer"
+Station: Tape wall, slot 2029-HELIX Locations affected: Helix Island Genetics Center ↔ AWS / Azure (routed via HQ) Ledger weight: 1.6/sec
+
+The link
+Helix Island's genomic archive is too large for on-prem compute. Research workloads flow to AWS and Azure over site-to-cloud IPSec VPN tunnels — IKEv2, ECDH, AES-256 — across the public Internet, plus an undersea fibre segment to the mainland.
+
+Note what's different from Level 1: one endpoint is not yours. You control the ASA. You do not control the AWS Virtual Private Gateway or the Azure VPN Gateway. You cannot flash their firmware. You can only use what the provider offers.
+
+Data: human genomic sequences. Secrecy horizon: effectively permanent. A genome doesn't expire. Neither does a patient's. Neither does their descendants'.
+
+What happened, and when
+May 2029. The Clockbreakers stop bothering with targeted taps and buy access to a tier-1 Internet backbone transit point. No splicing, no facility access — just a lawful-intercept-style feed of everything crossing a major exchange. Helix's cloud tunnels cross it every night during the bulk replication window.
+
+Briefing
+Helix replicates 400 TB to Oregon every night, across the open Internet, on a tunnel whose far end belongs to a company you do not control.
+
+A genome does not have a secrecy horizon. It has descendants.
+
+Question
+Helix's cloud tunnels are harvested. Your provider's VPN gateway does not yet support hybrid key exchange. What do you do?
+
+Option
+A	Wait for AWS and Azure to ship hybrid IKEv2, then enable it on both ends
+B	Encrypt the genomic datasets at the application layer with a PQC-safe KEM before they enter the tunnel, and enable hybrid on the tunnel as soon as the provider supports it
+C	Move Helix's workloads off cloud entirely and back to the HQ data centre
+D	(Ignore) The tunnel is AES-256 encrypted — symmetric crypto is quantum-resistant
+Correct: B
+
+Debrief
+Why B is correct. When you cannot fix the transport, stop depending on the transport. Encrypting the payload at the application layer with a PQC KEM before it enters the tunnel means the tunnel's key exchange no longer protects your secret — it's a second, redundant wrapper around something already quantum-safe. The Clockbreakers harvest the tunnel and recover... your ML-KEM ciphertext. This is a compensating control in the exact sense our Gold Flag Question 3 used the term: not the architecturally clean answer, but the one that closes the gap while a dependency you don't own catches up. And you still enable hybrid on the tunnel the day the provider ships it — compensating controls are a bridge, not a destination.
+
+Why A is wrong. "Wait for the vendor" is the most common real-world answer and the worst one available here. The data with the longest secrecy horizon in all of KGRN is crossing a tapped backbone tonight, and every night you wait is 400 TB permanently added to the 2065 archive. HNDL has no grace period: the loss is incurred at capture time, not at decryption time, so a fix that arrives in 2031 does nothing for anything sent in 2029, 2030, or 2031. You cannot retroactively encrypt a recording. Vendor timelines are a reason to reach for a compensating control, never a reason to accept ongoing harvest.
+
+Why C is wrong. Repatriating the workload does eliminate the tunnel, so at first glance it's the "real" fix. But it trades a cryptographic problem for an operational catastrophe: Helix's genomic pipeline exists in cloud because HQ doesn't have the compute, and it won't by 2029 either. You'd halt genomics research across KGRN for a year or more, blow the budget on hardware, and the Gold Flag design's hard constraint — no major interruption, missions continue — is violated outright. Also worth noting: it doesn't even fully work. Helix still needs to reach HQ, which is still a tunnel across an ocean.
+
+Why D is wrong. This one is half-right, which makes it dangerous. AES-256 is quantum-resistant in the relevant sense — Grover's algorithm gives a square-root speedup, so 256-bit symmetric strength degrades to an effective ~128 bits, which remains far out of reach. The symmetric cipher is genuinely not the problem. The problem is how both ends agreed on the AES key. That agreement happened via ECDH, in the clear, on the tape, and Shor's algorithm reads it. Once the attacker derives the session key, AES-256 decrypts your data for them at full speed using your own algorithm. A strong cipher with a broken key exchange is a strong lock on a door with the key taped to it.
+
+Room change
+Undersea fibre segment on the vault's wall map goes dark.
+
+Level 5 — 2030 · "The box that cannot be fixed"
+Station: Tape wall, slot 2030-STORM Locations affected: Stormline Mobile Command ↔ Horizon Defense Monitoring Center Ledger weight: 1.9/sec
+
+The link
+Stormline is the roaming command centre — a vehicle-and-container deployment that follows missions. It reaches KGRN over satellite (geostationary Ku-band) with LTE failover, running an IPSec overlay on 2015-era Cisco ASA hardware.
+
+It relays mission telemetry to Horizon Defense Monitoring Center, which is running live operations right now.
+
+The hardware constraint is absolute: that ASA's crypto engine cannot execute ML-KEM. It is not a firmware question. There is no image Cisco can ship that adds lattice math to silicon that lacks the instructions and the memory. The only path to PQC on Stormline is a physical hardware swap — which means driving to wherever the mission is, powering down the command centre, and taking Horizon Defense's telemetry feed offline for the duration.
+
+What happened, and when
+February 2030. Satellite downlink is a broadcast medium. The Clockbreakers don't need to tap anything — they park a dish inside the satellite's footprint and receive Stormline's entire uplink as a matter of physics. There is no cable to splice and no facility to enter. Exposure is 10/10 and always was.
+
+Briefing
+Stormline is on a satellite. Anyone under the footprint with a dish is already receiving it.
+
+Its ASA cannot do ML-KEM. Not "not yet" — cannot. The swap takes Horizon Defense's mission telemetry down for six days.
+
+Horizon Defense is running an operation right now.
+
+Question
+Stormline's hardware cannot support PQC and replacing it interrupts a live mission. What do you do?
+
+Option
+A	Replace the Stormline crypto hardware immediately — accept the six-day Horizon Defense outage
+B	Apply compensating controls now — hourly symmetric rekey from a pre-shared PQC-derived key pool, strict ACLs isolating Stormline into its own segment, and a policy prohibiting long-horizon research data over the link — then swap the hardware at the next scheduled mission gap
+C	Route Stormline traffic through the HQ VPN concentrator so it inherits HQ's hybrid PQC tunnel
+D	(Ignore) Stormline carries tactical data with a short useful life — by 2065 it's history, not intelligence
+Correct: B
+
+Debrief
+Why B is correct. This is the level about honest tradeoffs, and it is drawn directly from the compensating-controls section of our Gold Flag Question 3. You cannot make Stormline quantum-safe today. You can make it dramatically less catastrophic today, at low cost and zero downtime: RFC 8784 lets IKEv2 mix a post-quantum pre-shared key into the session key derivation, which is quantum-safe if the PSK was distributed out of band and stays secret — a real, deployable stopgap for exactly this hardware-dead-end case. Strict segmentation limits what a Stormline compromise reaches. The data-classification policy is the highest-leverage part: if long-horizon research never crosses the link, harvesting the link stops mattering in 2065. Then you swap the hardware at a mission gap, because the constraint was never "don't swap" — it was "don't take Horizon Defense down mid-operation." Compensating controls buy you the right to schedule.
+
+Why A is wrong — and it is wrong for a reason players resist. It is the technically correct fix. It makes Stormline genuinely quantum-safe. It is still the wrong answer, because the Gold Flag design's non-negotiable constraint is no major interruption, no reckless cutover, missions continue. Taking Horizon Defense's telemetry offline for six days mid-operation is not a migration — it is an outage you inflicted on yourself, and from the Clockbreakers' perspective it is indistinguishable from a successful denial-of-service. The Clockbreakers do not need to break your crypto if you will break your own network trying to protect it. In the game's terms: option A costs you more reliability than the harvest it prevents. There is a version of this game where you take A and lose while doing everything "right."
+
+Why C is wrong. This is the most technically interesting wrong answer. Backhauling Stormline through HQ so it inherits the hybrid tunnel sounds like elegant reuse — and for the HQ-to-anywhere-else leg, it genuinely is. But it does nothing about the first hop. Stormline's uplink to the satellite is still ECDH on 2015 silicon, still broadcast to everyone under the footprint, still harvested. You have hardened the segment that was already fine and left the exposed segment untouched. Encryption protects the leg it runs on, not the legs upstream of it — this is the same class of error as terminating TLS at a load balancer and calling the backend encrypted.
+
+Why D is wrong. Partly true, which is the trap. Some Stormline traffic genuinely is short-lived — a convoy's position in 2030 is worthless in 2065. But the link doesn't carry only that. It carries mission structure, unit identities, personnel, cryptographic material, and the operational patterns of the TimeLock Alliance — and Stormline's own secrecy horizon is 30 years, not 3. More importantly, "it's tactical" is a claim about data classification that you have not enforced. Option B makes that claim true by adding the policy that keeps long-horizon data off the link. Option D just asserts it and hopes. The difference between a compensating control and an excuse is whether you enforced it.
+
+Room change
+Stormline reel stops. Horizon Defense telemetry indicator stays green — because you chose B.
+
+Level 6 — 2031 · "The call was coming from inside the house"
+Station: Entropy safe / QRNG rack Locations affected: Keystone Citadel HQ data centre (internal) → Horizon Defense Ledger weight: 1.2/sec, but unlocks everything
+
+The link
+No fibre tap this time. The compromise is internal.
+
+The HQ data centre's Nexus fabric carries east-west traffic between research applications, databases, Cisco Unified Communications Manager (voice), and WebEx collaboration. Internal TLS 1.3 with ECDHE. Low external exposure — an attacker must already be inside.
+
+The management plane is the real problem: SSH with RSA-4096 host keys, HTTPS device admin, TACACS+ for authn/authz, SNMP monitoring. All classical. Plus firmware code-signing keys — RSA — that sign the images loaded onto every switch and router in KGRN.
+
+And underneath all of it: every key, nonce, and certificate in KGRN is seeded from a deterministic software PRNG on the ASA and ISE platforms. 2015-era entropy sourcing.
+
+What happened, and when
+September 2031. The Clockbreakers, working in 2065, recover the firmware code-signing private key from a 2026 signing session on the tape. They sign a tampered IOS-XE image, backdate it, and inject it into a mirror during a routine patch window. The image is cryptographically valid. Every device that checks the signature accepts it — correctly.
+
+The image relays Horizon Defense telemetry to a collection point.
+
+Separately, KGRN's internal audit discovers that ASA session keys are correlated: the PRNG seed is derived from uptime and MAC address, and it is predictable.
+
+Briefing
+Nothing crossed a hostile network. The tampered image was signed with your own key, distributed through your own patch process, and validated by your own devices.
+
+Also: your random number generator isn't.
+
+Question
+A validly-signed malicious firmware image is deployed across KGRN, and internal key generation is using a predictable PRNG. What is the root fix?
+
+Option
+A	Deploy a crypto-audit SIEM that logs every handshake and alerts on classical-only negotiation
+B	Enable TrustSec micro-segmentation with Security Group Tags so a compromised device cannot reach Horizon Defense telemetry
+C	Install QRNG-backed HSMs at HQ, re-key from certified quantum entropy, migrate code-signing to ML-DSA, and move SSH/TACACS+/HTTPS to PQC-TLS 1.3
+D	(Ignore) The data centre is internal and behind ASA/FirePOWER — external harvest is the real threat
+Correct: C
+
+Debrief
+Why C is correct. Two failures here, one root. The predictable PRNG means every key KGRN has ever generated may be reconstructible without breaking any algorithm at all — an attacker who knows your seed doesn't need Shor's, they need arithmetic. QRNG-backed HSMs replace guessable entropy with certified quantum randomness, and re-keying from that entropy invalidates everything derived from the old seed. The code-signing key must move to ML-DSA because a quantum-forgeable signing key means supply-chain compromise is permanent and undetectable — you cannot patch your way out of a world where the attacker can sign patches. PQC-TLS/SSH on the management plane closes the last classical surface. And the QRNG is not just this level's fix: it is the physical hook the 2035 QKD layer plugs into (Level 8), which is why our Gold Flag Question 4 put it in the 2026 phase rather than deferring it.
+
+Why A is wrong. The crypto-audit SIEM is in our Gold Flag design and it is genuinely valuable — it catches downgrade attacks, which is Level 7's answer. But here it detects nothing, because nothing anomalous happened. The firmware signature was valid. The TLS handshakes were normal. The PRNG produced numbers that look random to any observer who doesn't know the seed. Detection instruments find deviations from expected behaviour; this attack's entire character is that it is indistinguishable from expected behaviour. You would watch it happen on a dashboard full of green.
+
+Why B is wrong. TrustSec micro-segmentation is a real control and it is in our design — it limits lateral movement so a compromised endpoint can't roam the fabric. It would genuinely reduce the blast radius here. But the compromised device is the switch, and the traffic it relays is Horizon Defense telemetry — the compromise sits on the authorised path, doing authorised things, because the tampered image runs with the device's legitimate identity. Segmentation constrains where an attacker can go from a foothold; it does not help when the foothold is the infrastructure enforcing the segmentation. Containment is not a substitute for integrity.
+
+Why D is wrong. This is the internal-versus-external error, and it is the reason this level exists. Everything before it was an external adversary tapping a public path — so the natural mental model becomes "harden the perimeter, the inside is fine." But the inside was never fine: the code-signing key was harvested in 2026 from a link you may have left classical in Level 1, and the PRNG weakness was never about interception at all. It is a design flaw sitting in your own silicon since 2015, exploitable by anyone who reads the spec. FirePOWER inspects traffic for threats; it does not inspect your entropy source for predictability, and it will happily pass a validly-signed image. Perimeter defence assumes the threat crosses the perimeter. This one shipped with the hardware.
+
+Room change
+Safe display goes from 4 4 7 1 to ∎∎∎∎∎∎. The player's own PRNG crack — which they used to open the safe — stops working. You broke it, then you fixed it.
+
+Level 7 — 2032 · "The polite negotiation"
+Station: Handshake door dials Locations affected: All six sites — every negotiated tunnel in KGRN Ledger weight: varies
+
+The link
+Everything. By 2032, HQ, Aurora, Meridian, Helix, Horizon and Stormline all run hybrid PQC on their tunnels — you did that work in Levels 1–6.
+
+But every one of those tunnels still has classical fallback enabled. That was correct: it's what made the migration zero-downtime, and it's what let the 2015-era peers keep negotiating throughout. IKEv2 and TLS both negotiate the strongest mutually supported algorithm — and both will happily settle for less if one side claims it can't do better.
+
+What happened, and when
+June 2032. The Clockbreakers stop being passive. A relay inserted at the MPLS hand-off strips the ML-KEM proposal from IKEv2 SA_INIT messages in transit. Both ASAs see a peer that appears not to support PQC. Both do exactly what they are configured to do: fall back to ECDH P-384, negotiate successfully, and log a clean, healthy tunnel establishment.
+
+For six weeks, KGRN's fully-migrated network runs entirely on classical cryptography, and every dashboard is green.
+
+Briefing
+Every tunnel in KGRN is hybrid. Every tunnel in KGRN is currently negotiating ECDH P-384.
+
+Nothing is broken. Both ends agreed.
+
+Question
+A downgrade relay is stripping PQC proposals and your tunnels are silently falling back to classical. What do you do?
+
+Option
+A	Deploy the crypto-audit SIEM to log every handshake and alert on any classical-only negotiation, then disable classical fallback on every fully-migrated segment
+B	Disable classical fallback network-wide immediately — force PQC or no connection
+C	Pin each site's expected cipher suite in ASA configuration and alert on mismatch
+D	(Ignore) The tunnels are establishing successfully and no alarms have fired
+Correct: A
+
+Debrief
+Why A is correct. Order matters, and this is the level about order. Visibility first, enforcement second. The SIEM tells you which segments are actually negotiating PQC — not which ones you believe are, which after six weeks of silent downgrade are different sets. Then you disable fallback on the segments you have confirmed are migrated, segment by segment, and each one becomes downgrade-proof without dropping anything. This is precisely the Phase 4 sequencing from our Gold Flag Question 3: monitoring, then gradual removal of classical fallback on fully-migrated segments. You cannot safely disable what you cannot see.
+
+Why B is wrong — and this is the level's real teaching. It is the right action in the wrong order, which is the most expensive kind of mistake. Disabling fallback everywhere at once means every device that genuinely cannot do PQC stops negotiating entirely — and you don't have a reliable list of which those are, because your logs have been reporting healthy classical tunnels as normal for six weeks. Stormline, if you took the compensating-controls path in Level 5, is one of them: it drops. So does anything mid-rollout. This is a reckless cutover — the exact failure our Gold Flag design was built to avoid — and in game terms it costs you a per-segment reliability penalty that can end the run on its own. The lesson generalises: the correct security control, applied without visibility, is an outage.
+
+Why C is wrong. Cipher suite pinning is real hardening and worth doing eventually. But it's per-device configuration for a network-wide problem — you'd be hand-maintaining expected-suite lists across every ASA, ISR, ASR, Catalyst and Nexus in six sites, and the first time a legitimate migration changes a suite, the alert fires and gets tuned out. Worse, it's still local: each device knows what it expected, and nothing correlates across the estate to reveal that the downgrade is systemic and adversarial rather than a handful of independent misconfigurations. You'd see six separate tickets and close all six. Centralised cryptographic audit exists because the pattern is only visible from above.
+
+Why D is wrong. "No alarms fired" is a statement about your instrumentation, not about your security — and here it is the attack working exactly as designed. A downgrade attack's entire purpose is to produce a successful, well-formed, correctly-logged negotiation at a weaker strength. Every layer of KGRN reports health because every layer is healthy by the only standard it was told to check: did the tunnel come up? The absence of an alarm from a system that was never asked the question is not evidence. This is the same epistemics as Level 3's "certificates are validating correctly" — and by 2032 the player should recognise the shape.
+
+Room change
+Door dials snap to ECDH + ML-KEM. The Titan-Q engine on the door frame audibly grinds and gets nowhere.
+
+Level 8 — 2035 · "The future doesn't replace the network"
+Station: The exit Locations affected: Keystone Citadel HQ ↔ Meridian Quantum Lab Ledger weight: 0 — this level is about what comes next
+
+The link
+By 2035, KGRN runs hybrid PQC everywhere, a dual-root ML-DSA PKI, QRNG-backed HSMs, and TrustSec segmentation. The classical Cisco SD-WAN and IP network still carries every enterprise application, voice, video, identity, telemetry and cloud workload — it always will.
+
+Alongside it: a new quantum-safe key layer. Meridian Quantum Lab is 90 km from HQ by dark fibre — inside direct QKD range. QKD generates symmetric keys by encoding bits on single photons; any eavesdropper disturbs the quantum state and shows up as measurable error, so the keys carry information-theoretic security, not computational security.
+
+But QKD has a gap that is easy to miss: it distributes keys. It does not authenticate endpoints. A QKD link with an unauthenticated endpoint is a perfectly secure channel to an attacker.
+
+What happened, and when
+Nothing has happened. This is the level where you build the thing that means nothing ever does.
+
+Briefing
+Meridian's QKD link is live. 90 km of dark fibre, single photons, information-theoretic key security.
+
+The other end of the fibre says it's Meridian.
+
+Question
+You're integrating QKD between HQ and Meridian. How do you build it on the 2026 design?
+
+Option
+A	Replace the hybrid PQC tunnels between HQ and Meridian with QKD — information-theoretic security is strictly stronger than computational security
+B	Feed QKD keys and QRNG entropy into a Quantum Key Management Service that delivers them through the existing HSM interfaces to VPN gateways, firewalls and SD-WAN edge; authenticate the QKD endpoints with ML-DSA; keep hybrid PQC carrying application traffic; upgrade NTP/PTP to PQC-authenticated time
+C	Deploy QKD to all six sites, using trusted-node relays for Helix Island and Stormline
+D	(Ignore) QKD is a 2040s technology — revisit when it's mature
+Correct: B
+
+Debrief
+Why B is correct. The future does not replace the network. It reinforces it. QKD provides key distribution with information-theoretic security, and nothing else — it cannot tell you who is on the far end of the fibre. That authentication must come from somewhere, and in a quantum-era network it comes from ML-DSA signatures: the PQC layer you built in 2028 is what makes the 2035 quantum layer trustworthy. The QKMS matters because the 2026 design was crypto-agile on purpose — the HSMs already accept external key material, so QKD becomes a new key source behind an interface that already exists, rather than a redesign. Hybrid PQC keeps carrying application traffic; QKD refreshes keys on the links that can reach it. And PQC-authenticated NTP/PTP closes the last door: an attacker who can shift time can manipulate certificate validity windows, key lifetimes, replay detection and log ordering — all the things every other control silently depends on. The result is defence in depth where mathematics (PQC) and physics (QKD) must both fail before anything opens.
+
+Why A is wrong. "Information-theoretic beats computational" is true as a statement about key secrecy and false as a design principle. Three problems. First, QKD doesn't authenticate — rip out the ML-DSA-authenticated tunnels and your information-theoretically-secure channel has no idea who it's talking to; you've upgraded confidentiality and deleted identity. Second, QKD covers one link, HQ↔Meridian, at 90 km; the other four sites, the cloud, and every remote user still need tunnels, so "replace" means "replace 5% and orphan the rest." Third, defence in depth: two independent security foundations that must both fail is strictly better than one that is theoretically perfect, especially when the perfect one depends on hardware implementations that have their own side channels. Never trade a working layer for a better layer. Stack them.
+
+Why C is wrong. Ambition outrunning physics. Direct QKD is range-limited to roughly 100–150 km of fibre — Meridian at 90 km works, Aurora might, and Helix Island is across an ocean while Stormline is on a satellite and moves. Reaching them means trusted-node relays, and the phrase does the damage: a trusted node decrypts and re-encrypts, which means the key exists in plaintext at every hop. You have taken information-theoretic security and reintroduced a chain of nodes that must each be trusted — for Horizon Defense's mission telemetry, that is a worse trust model than the hybrid PQC tunnel you already had. Satellite QKD and quantum repeaters may change this later. In 2035 they don't. Deploy QKD where the physics supports it and PQC everywhere else — which is exactly what B does.
+
+Why D is wrong. The mirror image of A's error, and the reason this level closes the game. "Revisit when mature" ignores that the 2026 decisions already committed you. The QRNG-backed HSMs (Level 6), the crypto-agile key interfaces, the ML-DSA root (Level 3) — those weren't 2026 needs, they were 2035 hooks, and they were the cheapest they will ever be at the moment you installed them. That is what our Gold Flag Question 4 meant by evolving organically: the QKMS is a small integration in 2035 because the interfaces were designed in 2026. Defer now and 2035's integration becomes 2035's redesign — on a live network, under a constraint you already know: missions do not pause.
+
+Room change
+The vault door opens. Behind it: nothing. The room dissolves.
+
+6. Feedback — mapping to the Platinum Flag rubric
+The PS asks for "some form of feedback, such as score, risk level, timeline impact, mission result, or story consequence." We ship all five.
+
+PS feedback type	Mechanic	When
+Score	Reliability 0–100, live in the HUD; per-level +3 / −12 / −18	Every decision
+Risk level	Harvest ledger meter, 0–100% read, rising in real time	Continuous
+Timeline impact	The 10:00 clock; the ending card	Continuous / end
+Mission result	Horizon Defense telemetry status — goes CONTACT LOST if you take Level 5 option A	On commit
+Story consequence	The room physically changes: reels stop, badges turn red, the safe display goes to noise, the hiss quiets	Instant, diegetic, no popup
+The strongest one is story consequence, because it needs no UI. Seal Helix in 2029, shift to 2065, and the tape that was reading genomic data aloud is hissing static. Nobody explains it. You did that.
+
+7. Decision map — every level's real question
+Lvl	Year	Surface question	Actual question
+1	2026	Is PFS enough?	Do you know what PFS protects?
+2	2027	How do you secure remote users?	Do you know authn ≠ confidentiality?
+3	2028	Which badge is real?	Do you know a compromised root cannot vouch for itself?
+4	2029	The vendor isn't ready. Now what?	Do you know a compensating control from an excuse?
+5	2030	Fix it properly or fix it now?	Do you know uptime is a security property?
+6	2031	The perimeter held. Are you safe?	Do you know internal ≠ safe?
+7	2032	Should you disable fallback?	Do you know visibility precedes enforcement?
+8	2035	Is QKD better than PQC?	Do you know QKD doesn't authenticate?
+Every wrong answer in this game is something a competent engineer would say. That's the design bar: no straw men. If a distractor is obviously stupid, it teaches nothing.
+
+8. Answer key
+Level	1	2	3	4	5	6	7	8
+Correct	C	B	C	B	B	C	A	B
+Ignore is	D	D	D	D	D	D	D	D
+"Ignore" is always D, always wrong, always −18/−60s. Consistent position so players learn it's never the answer — which is itself the HNDL lesson: under harvest-now-decrypt-later, inaction is a decision with a permanent cost.
+
+9. Build status
+Component	State
+SVG vault room, 4 stations, camera zoom	Built
+Era shift (2065 ⇄ past) with flash + whoosh	Built
+Procedural audio — hum, harvest hiss, thunk, chime	Built
+Harvest ledger, live	Built
+Levels 1, 3, 6 (tapes / badge / entropy)	Built
+Levels 2, 4, 5, 7, 8	Specified here, pending
+Reliability score + 4-option format	Specified here, pending
+Debrief screens	Specified here, pending
+10. AI disclosure (for Question 5)
+AI was used to implement and draft, not to design. The escape-room premise, the 2065-inversion, the era-shift mechanic, the clock-as-migration-budget rule, the reliability scoring model, and the eight scenarios and their distractors were specified by the team from our Gold Flag design. AI produced the HTML/CSS/JS implementation, the prose drafting of the debriefs, and consistency checking of the scoring math against NIST FIPS 203/204, IETF RFC 8784/9370, and the Cisco platform constraints cited in Phase 1.

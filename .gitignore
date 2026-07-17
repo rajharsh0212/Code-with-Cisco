@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Zone identifier files (Windows artifact)
+*.Zone.Identifier
+
+# Vite cache
+.vite/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Zips
+*.zip
+
+# Scratch scripts
+scratch/
+
